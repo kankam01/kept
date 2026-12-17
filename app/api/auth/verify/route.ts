@@ -1,0 +1,30 @@
+import { NextResponse } from "next/server";
+import {
+  createSession,
+  findOrCreateUser,
+  normalizePhone,
+  verifyLoginCode,
+} from "@/lib/auth";
+
+export async function POST(request: Request) {
+  const body = await request.json().catch(() => ({}));
+  const phone = normalizePhone(String(body.phone ?? ""));
+  const code = String(body.code ?? "").trim();
+
+  if (!phone) {
+    return NextResponse.json({ error: "Enter your phone number again." }, { status: 400 });
+  }
+  if (!/^\d{6}$/.test(code)) {
+    return NextResponse.json({ error: "The code is six digits." }, { status: 400 });
+  }
+  if (!verifyLoginCode(phone, code)) {
+    return NextResponse.json(
+      { error: "That code is wrong or has expired. Ask for a new one." },
+      { status: 400 },
+    );
+  }
+
+  const user = findOrCreateUser(phone);
+  await createSession(user.id);
+  return NextResponse.json({ ok: true });
+}

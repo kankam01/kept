@@ -1,0 +1,34 @@
+Kept v1.1 - file list
+Generated 17 December 2026
+Unzip, then: npm install, then: npm run dev
+No native modules: nothing compiles on install.
+
+.gitignore
+MANIFEST.txt
+README.md
+app/api/auth/request-code/route.ts
+app/api/auth/signout/route.ts
+app/api/auth/verify/route.ts
+app/api/cards/[slug]/messages/route.ts
+app/api/cards/route.ts
+app/c/[slug]/page.tsx
+app/c/[slug]/write/page.tsx
+app/cards/new/page.tsx
+app/dashboard/page.tsx
+app/globals.css
+app/layout.tsx
+app/page.tsx
+app/signin/page.tsx
+components/Monogram.tsx
+components/ShareCard.tsx
+components/SignOutButton.tsx
+components/Wordmark.tsx
+components/WriteForm.tsx
+lib/auth.ts
+lib/cards.ts
+lib/shared.ts
+lib/store.ts
+next-env.d.ts
+package-lock.json
+package.json
+tsconfig.json
