@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { addMessage, getCardBySlug, type Visibility } from "@/lib/cards";
+import { storageErrorMessage } from "@/lib/store";
 
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ slug: string }> },
 ) {
   const { slug } = await params;
-  const card = getCardBySlug(slug);
+  const card = await getCardBySlug(slug);
   if (!card) {
     return NextResponse.json({ error: "That card does not exist." }, { status: 404 });
   }
@@ -29,6 +30,11 @@ export async function POST(
     return NextResponse.json({ error: "Choose who can read it." }, { status: 400 });
   }
 
-  addMessage({ cardId: card.id, guestName, body: message, visibility });
+  try {
+    await addMessage({ cardId: card.id, guestName, body: message, visibility });
+  } catch (error) {
+    return NextResponse.json({ error: storageErrorMessage(error) }, { status: 500 });
+  }
+
   return NextResponse.json({ ok: true, slug: card.slug });
 }

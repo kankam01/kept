@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { createCard, type Occasion } from "@/lib/cards";
+import { storageErrorMessage } from "@/lib/store";
 
 const OCCASIONS: Occasion[] = ["wedding", "funeral"];
 
@@ -27,15 +28,19 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Say who the card is for." }, { status: 400 });
   }
 
-  const card = createCard({
-    ownerId: user.id,
-    occasion,
-    title,
-    honorees,
-    eventDate,
-    closesOn,
-    coverPhoto: null,
-  });
+  try {
+    const card = await createCard({
+      ownerId: user.id,
+      occasion,
+      title,
+      honorees,
+      eventDate,
+      closesOn,
+      coverPhoto: null,
+    });
 
-  return NextResponse.json({ ok: true, slug: card.slug });
+    return NextResponse.json({ ok: true, slug: card.slug });
+  } catch (error) {
+    return NextResponse.json({ error: storageErrorMessage(error) }, { status: 500 });
+  }
 }

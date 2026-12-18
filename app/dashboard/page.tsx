@@ -22,7 +22,7 @@ export default async function DashboardPage({
   const user = await getSessionUser();
   if (!user) redirect("/signin");
 
-  const cards = getCardsForOwner(user.id);
+  const cards = await getCardsForOwner(user.id);
   const { card: requested } = await searchParams;
 
   if (cards.length === 0) {
@@ -49,8 +49,8 @@ export default async function DashboardPage({
   }
 
   const active =
-    (requested ? getCardForOwner(requested, user.id) : null) ?? cards[0];
-  const messages = getMessages(active.id);
+    (requested ? await getCardForOwner(requested, user.id) : null) ?? cards[0];
+  const messages = await getMessages(active.id);
   const privateCount = messages.filter((message) => message.visibility === "family").length;
 
   const headerList = await headers();

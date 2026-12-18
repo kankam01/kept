@@ -148,7 +148,7 @@ export default function SignInPage() {
             {DEV_HINT ? (
               <p className="notice small">
                 Local development: the code is printed in the terminal running the app. The fixed
-                code <strong>123456</strong> also works.
+                code <strong>123456</strong> also works. On a deployed copy, set KEPT_DEV_CODE.
               </p>
             ) : null}
           </form>
@@ -234,7 +234,7 @@ export default function SignInPage() {
             {DEV_HINT ? (
               <p className="notice small">
                 Local development: the code is printed in the terminal running the app. The fixed
-                code <strong>123456</strong> also works.
+                code <strong>123456</strong> also works. On a deployed copy, set KEPT_DEV_CODE.
               </p>
             ) : null}
           </div>

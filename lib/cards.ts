@@ -1,4 +1,5 @@
-import { readStore, update } from "@/lib/store";
+import { getBackend } from "@/lib/store";
+import type { CardRecord, MessageRecord } from "@/lib/store";
 import type { Occasion, Visibility } from "@/lib/shared";
 
 export type { Occasion, Visibility } from "@/lib/shared";
@@ -10,27 +11,8 @@ export {
   timeAgo,
 } from "@/lib/shared";
 
-export type Card = {
-  id: string;
-  owner_id: string;
-  slug: string;
-  occasion: Occasion;
-  title: string;
-  honorees: string;
-  event_date: string | null;
-  closes_on: string | null;
-  cover_photo: string | null;
-  created_at: string;
-};
-
-export type Message = {
-  id: string;
-  card_id: string;
-  guest_name: string;
-  body: string;
-  visibility: Visibility;
-  created_at: string;
-};
+export type Card = CardRecord;
+export type Message = MessageRecord;
 
 /** A short, readable, URL-safe id for a card link. */
 export function makeSlug(title: string) {
@@ -50,38 +32,34 @@ export function newId() {
   return crypto.randomUUID();
 }
 
-export function getCardBySlug(slug: string): Card | null {
-  return readStore().cards.find((card) => card.slug === slug) ?? null;
+export async function getCardBySlug(slug: string): Promise<Card | null> {
+  return getBackend().findCardBySlug(slug);
 }
 
-export function getCardForOwner(slug: string, ownerId: string): Card | null {
-  return (
-    readStore().cards.find((card) => card.slug === slug && card.owner_id === ownerId) ?? null
-  );
+export async function getCardForOwner(slug: string, ownerId: string): Promise<Card | null> {
+  return getBackend().findCardForOwner(slug, ownerId);
 }
 
-export function getCardsForOwner(ownerId: string): Card[] {
-  return readStore()
-    .cards.filter((card) => card.owner_id === ownerId)
-    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+export async function getCardsForOwner(ownerId: string): Promise<Card[]> {
+  return getBackend().listCardsForOwner(ownerId);
 }
 
-export function getMessages(cardId: string): Message[] {
-  return readStore()
-    .messages.filter((message) => message.card_id === cardId)
-    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+export async function getMessages(cardId: string): Promise<Message[]> {
+  return getBackend().listMessages(cardId);
 }
 
 /** What the public page shows: only messages the guest chose to share. */
-export function getSharedMessages(cardId: string): Message[] {
-  return getMessages(cardId).filter((message) => message.visibility === "everyone");
+export async function getSharedMessages(cardId: string): Promise<Message[]> {
+  const messages = await getMessages(cardId);
+  return messages.filter((message) => message.visibility === "everyone");
 }
 
-export function countMessages(cardId: string): number {
-  return readStore().messages.filter((message) => message.card_id === cardId).length;
+export async function countMessages(cardId: string): Promise<number> {
+  const messages = await getMessages(cardId);
+  return messages.length;
 }
 
-export function createCard(input: {
+export async function createCard(input: {
   ownerId: string;
   occasion: Occasion;
   title: string;
@@ -89,45 +67,44 @@ export function createCard(input: {
   eventDate: string | null;
   closesOn: string | null;
   coverPhoto: string | null;
-}): Card {
-  return update((store) => {
-    let slug = makeSlug(input.title);
-    while (store.cards.some((card) => card.slug === slug)) slug = makeSlug(input.title);
+}): Promise<Card> {
+  const backend = getBackend();
 
-    const card: Card = {
-      id: newId(),
-      owner_id: input.ownerId,
-      slug,
-      occasion: input.occasion,
-      title: input.title.trim(),
-      honorees: input.honorees.trim(),
-      event_date: input.eventDate,
-      closes_on: input.closesOn,
-      cover_photo: input.coverPhoto,
-      created_at: new Date().toISOString(),
-    };
+  let slug = makeSlug(input.title);
+  while (await backend.slugExists(slug)) slug = makeSlug(input.title);
 
-    store.cards.push(card);
-    return card;
-  });
+  const card: Card = {
+    id: newId(),
+    owner_id: input.ownerId,
+    slug,
+    occasion: input.occasion,
+    title: input.title.trim(),
+    honorees: input.honorees.trim(),
+    event_date: input.eventDate,
+    closes_on: input.closesOn,
+    cover_photo: input.coverPhoto,
+    created_at: new Date().toISOString(),
+  };
+
+  await backend.insertCard(card);
+  return card;
 }
 
-export function addMessage(input: {
+export async function addMessage(input: {
   cardId: string;
   guestName: string;
   body: string;
   visibility: Visibility;
-}): Message {
-  return update((store) => {
-    const message: Message = {
-      id: newId(),
-      card_id: input.cardId,
-      guest_name: input.guestName.trim(),
-      body: input.body.trim(),
-      visibility: input.visibility,
-      created_at: new Date().toISOString(),
-    };
-    store.messages.push(message);
-    return message;
-  });
+}): Promise<Message> {
+  const message: Message = {
+    id: newId(),
+    card_id: input.cardId,
+    guest_name: input.guestName.trim(),
+    body: input.body.trim(),
+    visibility: input.visibility,
+    created_at: new Date().toISOString(),
+  };
+
+  await getBackend().insertMessage(message);
+  return message;
 }
