@@ -86,8 +86,9 @@ There is no SMS provider connected yet. See "Before this could go live" below.
 - **No rate limiting** on code requests, and the session cookie is not `secure` because you
   are running on plain HTTP locally.
 - **No pagination**: the dashboard renders every message. Fine to a few hundred.
-- **Storage is one JSON file** (`data/kept.json`), rewritten on every change. Perfect for
-  one person testing; it needs Postgres before real traffic (see the decision below).
+- **Storage is one JSON file** (`data/kept.json`) when `DATABASE_URL` is unset, and
+  Postgres when it is set. On your machine it stays a file; a serverless host such as
+  Vercel needs the database, because it has no writable disk. See `DEPLOY-VERCEL.md`.
 
 ## 6. Before this could go live
 
@@ -96,12 +97,11 @@ Three decisions, in the order they block things:
 1. **Which SMS provider.** Hubtel and Arkesel are the Ghana-native options, Twilio works
    too. You need an approved sender ID and to know the price per code (roughly 3–6 pesewas
    per message locally). Until this is chosen, sign-in only works on your machine.
-2. **Where the data lives.** Everything is one JSON file, `data/kept.json`, written by
-   `lib/store.ts`. That is deliberate for this stage: nothing to install, nothing to
-   compile, and you can open the file and read it. It is fine for you testing and for a
-   handful of cards on one server. Before real traffic it should move to Postgres, because
-   a file on disk does not survive most serverless hosts (Vercel) and two servers cannot
-   share it.
+2. **Where the data lives.** Locally everything is one JSON file, `data/kept.json`. Set the
+   `DATABASE_URL` environment variable and the same records go to Postgres instead, with no
+   other change: that switch already exists in `lib/store.ts`. A file on disk does not
+   survive a serverless host such as Vercel, so a Vercel deploy needs the database. The
+   steps are in `DEPLOY-VERCEL.md`.
 3. **The domain.** The name is decided: Kept. Nothing is registered yet, so the link is
    still `yourdomain/c/<slug>` and the share link reads `http://localhost:3000/c/<slug>`
    while you run it locally. Once you pick and register a domain, the share link follows
@@ -109,6 +109,12 @@ Three decisions, in the order they block things:
 
 Then, before real users: rate limit the code endpoint, set the cookie `secure` and the app
 behind HTTPS, and back up `data/kept.json` on a schedule.
+
+## 6a. Putting it on Vercel
+
+Read `DEPLOY-VERCEL.md`. Short version: connect the repo to Vercel, add a free Postgres
+connection string as `DATABASE_URL`, and turn on Vercel Authentication so only you can open
+the link. Nothing else in the project needs changing.
 
 ## 7. Where things are
 
@@ -128,10 +134,14 @@ kept/
     api/cards/[slug]/messages/  saves a guest's message
     globals.css                 the whole look: colours, type, buttons, rows
   components/                   wordmark, monogram, share block, write form
-  lib/store.ts                  the JSON file: read, write, atomic save
+  lib/store.ts                  picks the backend: JSON file, or Postgres if DATABASE_URL is set
+  lib/store-json.ts             the JSON file: read, write, atomic save
+  lib/store-pg.ts               the same records in Postgres, tables created on first use
   lib/auth.ts                   phone numbers, codes, sessions
   lib/cards.ts                  reading and writing cards and messages
   lib/shared.ts                 types and small helpers the browser also uses
+  next.config.ts                Next settings (keeps the pg library out of the bundle)
+  DEPLOY-VERCEL.md              how to put this on Vercel, and how to lock it down
   data/kept.json               created on first run; delete it to start clean
 ```
 

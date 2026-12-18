@@ -1,34 +1,21 @@
-import fs from "node:fs";
-import path from "node:path";
 import type { Occasion, Visibility } from "@/lib/shared";
+import { createJsonBackend } from "@/lib/store-json";
+import { createPgBackend } from "@/lib/store-pg";
 
 /**
- * Everything lives in one JSON file: data/kept.json.
+ * One small data layer with two backends, chosen by the environment.
  *
- * There is no database engine and nothing to compile, which is the whole point:
- * `npm install` on Windows never needs node-gyp or the Visual Studio build
- * tools. Writes go to a temporary file first and are then renamed over the real
- * one, so a crash mid-write cannot leave a half-written file behind.
+ * - No DATABASE_URL: records live in data/kept.json next to the project, which
+ *   is how it runs on your machine.
+ * - DATABASE_URL set: the same records go to Postgres. Serverless hosts such as
+ *   Vercel have no writable disk, so they need this.
+ *
+ * Every function is async so both backends look the same to the rest of the app.
  */
 
 export type UserRecord = {
   id: string;
   phone: string;
-  created_at: string;
-};
-
-export type LoginCodeRecord = {
-  id: number;
-  phone: string;
-  code: string;
-  expires_at: string;
-  used: boolean;
-  created_at: string;
-};
-
-export type SessionRecord = {
-  token: string;
-  user_id: string;
   created_at: string;
 };
 
@@ -54,50 +41,41 @@ export type MessageRecord = {
   created_at: string;
 };
 
-export type Store = {
-  users: UserRecord[];
-  loginCodes: LoginCodeRecord[];
-  sessions: SessionRecord[];
-  cards: CardRecord[];
-  messages: MessageRecord[];
+export type Backend = {
+  findUserByPhone(phone: string): Promise<UserRecord | null>;
+  findUserById(id: string): Promise<UserRecord | null>;
+  createUser(phone: string): Promise<UserRecord>;
+
+  issueLoginCode(phone: string, code: string, expiresAt: string): Promise<void>;
+  consumeLoginCode(phone: string, code: string, nowIso: string): Promise<boolean>;
+
+  createSession(token: string, userId: string): Promise<void>;
+  findUserBySessionToken(token: string): Promise<UserRecord | null>;
+  deleteSession(token: string): Promise<void>;
+
+  findCardBySlug(slug: string): Promise<CardRecord | null>;
+  findCardForOwner(slug: string, ownerId: string): Promise<CardRecord | null>;
+  listCardsForOwner(ownerId: string): Promise<CardRecord[]>;
+  slugExists(slug: string): Promise<boolean>;
+  insertCard(card: CardRecord): Promise<void>;
+
+  listMessages(cardId: string): Promise<MessageRecord[]>;
+  insertMessage(message: MessageRecord): Promise<void>;
 };
 
-const dataDir = path.join(process.cwd(), "data");
-const file = path.join(dataDir, "kept.json");
+// Next.js reloads modules in development, so the backend is built once per process.
+const globalForBackend = globalThis as unknown as { keptBackend?: Backend };
 
-function emptyStore(): Store {
-  return { users: [], loginCodes: [], sessions: [], cards: [], messages: [] };
-}
-
-// Next.js reloads modules in development; keeping the parsed file on globalThis
-// means it is read once per process, not once per import.
-const globalForStore = globalThis as unknown as { keptStore?: Store };
-
-export function readStore(): Store {
-  if (globalForStore.keptStore) return globalForStore.keptStore;
-
-  try {
-    const raw = fs.readFileSync(file, "utf8");
-    const parsed = JSON.parse(raw) as Partial<Store>;
-    globalForStore.keptStore = { ...emptyStore(), ...parsed };
-  } catch {
-    globalForStore.keptStore = emptyStore();
+export function getBackend(): Backend {
+  if (!globalForBackend.keptBackend) {
+    const url = process.env.DATABASE_URL?.trim();
+    globalForBackend.keptBackend = url ? createPgBackend(url) : createJsonBackend();
   }
-  return globalForStore.keptStore;
+  return globalForBackend.keptBackend;
 }
 
-export function writeStore(store: Store) {
-  fs.mkdirSync(dataDir, { recursive: true });
-  const temporary = `${file}.tmp`;
-  fs.writeFileSync(temporary, JSON.stringify(store, null, 2), "utf8");
-  fs.renameSync(temporary, file);
-  globalForStore.keptStore = store;
-}
-
-/** Read, change, save. Returns whatever the change function returns. */
-export function update<T>(change: (store: Store) => T): T {
-  const store = readStore();
-  const result = change(store);
-  writeStore(store);
-  return result;
+/** A message a person can act on when storage itself is the problem. */
+export function storageErrorMessage(error: unknown): string {
+  if (error instanceof Error && error.message) return error.message;
+  return "Could not save that. Please try again.";
 }

@@ -9,7 +9,7 @@ export default async function WritePage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const card = getCardBySlug(slug);
+  const card = await getCardBySlug(slug);
   if (!card) notFound();
 
   return (

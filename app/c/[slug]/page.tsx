@@ -15,10 +15,10 @@ export default async function PublicCardPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const card = getCardBySlug(slug);
+  const card = await getCardBySlug(slug);
   if (!card) notFound();
 
-  const messages = getSharedMessages(card.id);
+  const messages = await getSharedMessages(card.id);
   const user = await getSessionUser();
   const isOwner = user?.id === card.owner_id;
 

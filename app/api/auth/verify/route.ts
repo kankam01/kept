@@ -5,6 +5,7 @@ import {
   normalizePhone,
   verifyLoginCode,
 } from "@/lib/auth";
+import { storageErrorMessage } from "@/lib/store";
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
@@ -17,14 +18,20 @@ export async function POST(request: Request) {
   if (!/^\d{6}$/.test(code)) {
     return NextResponse.json({ error: "The code is six digits." }, { status: 400 });
   }
-  if (!verifyLoginCode(phone, code)) {
-    return NextResponse.json(
-      { error: "That code is wrong or has expired. Ask for a new one." },
-      { status: 400 },
-    );
+
+  try {
+    if (!(await verifyLoginCode(phone, code))) {
+      return NextResponse.json(
+        { error: "That code is wrong or has expired. Ask for a new one." },
+        { status: 400 },
+      );
+    }
+
+    const user = await findOrCreateUser(phone);
+    await createSession(user.id);
+  } catch (error) {
+    return NextResponse.json({ error: storageErrorMessage(error) }, { status: 500 });
   }
 
-  const user = findOrCreateUser(phone);
-  await createSession(user.id);
   return NextResponse.json({ ok: true });
 }
